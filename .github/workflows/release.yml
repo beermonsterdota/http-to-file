@@ -1,0 +1,60 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build release archives
+        shell: bash
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          mkdir -p dist
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            os=${target%/*}
+            arch=${target#*/}
+            platform=$os
+            binary=http-to-file
+            if [[ "$os" == darwin ]]; then
+              platform=macos
+            elif [[ "$os" == windows ]]; then
+              binary=http-to-file.exe
+            fi
+
+            name="http-to-file-${platform}-${arch}"
+            package_dir="dist/${name}"
+            mkdir -p "$package_dir"
+            GOOS="$os" GOARCH="$arch" go build -trimpath -o "$package_dir/$binary" .
+            cp config.example.toml "$package_dir/config.toml"
+
+            if [[ "$os" == windows ]]; then
+              (cd "$package_dir" && zip -q "../${name}.zip" "$binary" config.toml)
+            else
+              tar -czf "dist/${name}.tar.gz" -C "$package_dir" "$binary" config.toml
+            fi
+          done
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create --verify-tag --generate-notes -- "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.zip
