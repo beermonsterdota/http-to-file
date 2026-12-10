@@ -1,0 +1,3 @@
+url = "https://example.com/"
+file = "data/response.html"
+pollInterval = 1000
