@@ -1,3 +1,9 @@
 url = "https://example.com/"
 file = "data/response.html"
 pollInterval = 1000
+
+# Необязательные HTTP-заголовки для каждого GET-запроса.
+[headers]
+Accept = "text/html"
+# Authorization = "Bearer YOUR_TOKEN"
+# X-Client-Id = "http-to-file"

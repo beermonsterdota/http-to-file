@@ -17,9 +17,10 @@ import (
 )
 
 type config struct {
-	URL          string `toml:"url"`
-	File         string `toml:"file"`
-	PollInterval int64  `toml:"pollInterval"`
+	URL          string            `toml:"url"`
+	File         string            `toml:"file"`
+	PollInterval int64             `toml:"pollInterval"`
+	Headers      map[string]string `toml:"headers"`
 }
 
 func main() {
@@ -70,7 +71,19 @@ func loadConfig(path string) (config, time.Duration, error) {
 }
 
 func fetchToFile(client *http.Client, cfg config) error {
-	response, err := client.Get(cfg.URL)
+	req, err := http.NewRequest(http.MethodGet, cfg.URL, nil)
+	if err != nil {
+		return fmt.Errorf("create HTTP request: %w", err)
+	}
+	for name, value := range cfg.Headers {
+		if http.CanonicalHeaderKey(name) == "Host" {
+			req.Host = value
+		} else {
+			req.Header.Set(name, value)
+		}
+	}
+
+	response, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("HTTP request: %w", err)
 	}
